@@ -33,6 +33,7 @@ import {
   deleteOrthophoto,
   getMapContext,
   listMapGraves,
+  searchMapGraves,
   setGraveGeometry,
   adaptOrthophoto,
   adaptMapContext,
@@ -261,6 +262,8 @@ export default function MapPage() {
     const list = Array.isArray(raw) ? raw : raw?.data ?? [];
     return list.map(adaptMapGrave);
   }, [gravesState.data]);
+  // total de sepulturas do cemitério (demarcadas ou não) — contador da lateral
+  const totalGraves = gravesState.data?.meta?.totalRoot ?? null;
 
   // estrutura (quadras/ruas/lotes) — para demarcar as camadas de navegação
   const structState = useResource(
@@ -399,20 +402,32 @@ export default function MapPage() {
     };
   }, [activeOrtho, orthoRev]);
 
-  // busca de sepulturas
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return graves
-      .filter(
-        (g) =>
-          g.code.toLowerCase().includes(q) ||
-          (g.occupant && g.occupant.toLowerCase().includes(q))
-      )
-      .slice(0, 8);
-  }, [query, graves]);
+  // busca de sepulturas — no SERVIDOR (o mapa só carrega as demarcadas; a
+  // busca precisa achar também as que ainda faltam demarcar). Debounce de 250ms.
+  const [results, setResults] = useState([]);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || !cemetery) {
+      setResults([]);
+      return undefined;
+    }
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      searchMapGraves(cemetery, q, { signal: ac.signal, tenant: mapTenant })
+        .then((res) => {
+          const list = Array.isArray(res) ? res : res?.data ?? [];
+          // a versão do mapa (já carregada) traz o contorno atual da cova
+          setResults(list.map(adaptMapGrave).map((g) => graves.find((m) => m.id === g.id) || g));
+        })
+        .catch(() => {}); // abortada/erro → mantém a lista anterior
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      ac.abort();
+    };
+  }, [query, cemetery, mapTenant, graves]);
 
-  const mappedCount = useMemo(() => graves.filter((g) => g.mapped).length, [graves]);
+  const mappedCount = graves.length; // a camada do mapa só traz as posicionadas
 
   // ---- ações ----
   async function handleFile(e) {
@@ -1074,7 +1089,9 @@ export default function MapPage() {
                   </div>
                 )}
                 <p className={styles.mappedInfo}>
-                  {mappedCount} de {graves.length} sepulturas demarcadas
+                  {totalGraves != null
+                    ? `${mappedCount} de ${totalGraves} sepulturas demarcadas`
+                    : `${mappedCount} sepulturas demarcadas`}
                 </p>
               </section>
             )}

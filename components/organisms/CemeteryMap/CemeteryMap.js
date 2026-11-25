@@ -66,9 +66,11 @@ function gravarSnap(on) {
  * diferente da cova em edição, que continua colorida e por cima.
  *
  * Ela é SEMPRE `interactive:false`: se respondesse ao mouse, roubaria o clique
- * do desenho (as covas ficam coladas umas nas outras). Por isso também não tem
- * tooltip — tooltip exige camada interativa, e atrapalhar a demarcação custaria
- * mais do que o rótulo ajuda.
+ * do desenho (as covas ficam coladas umas nas outras). O CÓDIGO da cova aparece
+ * mesmo assim ao passar o mouse: um `mousemove` no MAPA testa em qual contorno o
+ * cursor está (ponto-no-polígono) e abre UM tooltip não interativo — o Leaflet
+ * desenha tooltip com pointer-events:none, então o clique segue para o desenho.
+ * (Pedido do cliente: no Mapa o número aparecia e na demarcação não.)
  */
 const REF_KEY = "eterniza:map-reference";
 const REF_STYLE = {
@@ -79,6 +81,19 @@ const REF_STYLE = {
   fillOpacity: 0.1,
   interactive: false,
 };
+
+// Ponto dentro do polígono (ray casting) — pts = [[lat, lng], ...].
+function pontoNoPoligono(lat, lng, pts) {
+  let dentro = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [yi, xi] = pts[i];
+    const [yj, xj] = pts[j];
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      dentro = !dentro;
+    }
+  }
+  return dentro;
+}
 
 function lerRefSalvo() {
   try {
@@ -211,6 +226,8 @@ export default function CemeteryMap({
   const graveGroupRef = useRef(null);
   const graveLayersRef = useRef({});
   const refGroupRef = useRef(null); // sepulturas já demarcadas (referência)
+  // contornos da referência + caixa envolvente, para o rótulo no hover
+  const refHitRef = useRef([]);
   const layerGroupsRef = useRef({}); // { blocks, streets, lots } → L.LayerGroup
   const highlightTimerRef = useRef(null);
   const lastOrthoKeyRef = useRef(null);
@@ -917,6 +934,7 @@ export default function CemeteryMap({
     if (!ready || !L || !map || !group) return;
 
     group.clearLayers();
+    refHitRef.current = [];
     if (!showRef) {
       if (map.hasLayer(group)) map.removeLayer(group);
       return;
@@ -925,12 +943,24 @@ export default function CemeteryMap({
 
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
     let desenhadas = 0;
+    const hits = [];
     (referenceGraves || []).forEach((g) => {
       const pts = g && g.geoPolygon;
       if (!Array.isArray(pts) || pts.length < 3) return;
       L.polygon(pts, REF_STYLE).addTo(group);
+      const lats = pts.map((p) => p[0]);
+      const lngs = pts.map((p) => p[1]);
+      hits.push({
+        code: g.code,
+        pts,
+        minLat: Math.min(...lats),
+        maxLat: Math.max(...lats),
+        minLng: Math.min(...lngs),
+        maxLng: Math.max(...lngs),
+      });
       desenhadas += 1;
     });
+    refHitRef.current = hits;
     if (desenhadas) {
       const ms = typeof performance !== "undefined" ? performance.now() - t0 : 0;
       console.info(
@@ -946,6 +976,45 @@ export default function CemeteryMap({
     } catch (_) {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, referenceGraves, showRef]);
+
+  // -------------------- rótulo (código) da referência ao passar o mouse
+  // A camada não é interativa (ver REF_STYLE); o hover é calculado no mapa.
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!ready || !L || !map) return undefined;
+    const tip = L.tooltip({ direction: "top", offset: [0, -6], opacity: 0.95 });
+    let aberto = null; // código exibido agora
+
+    function fechar() {
+      if (aberto !== null) {
+        map.closeTooltip(tip);
+        aberto = null;
+      }
+    }
+    function onMove(e) {
+      const { lat, lng } = e.latlng;
+      const hit = refHitRef.current.find(
+        (h) =>
+          lat >= h.minLat && lat <= h.maxLat && lng >= h.minLng && lng <= h.maxLng &&
+          pontoNoPoligono(lat, lng, h.pts)
+      );
+      if (!hit) return fechar();
+      tip.setLatLng(e.latlng);
+      if (aberto !== hit.code) {
+        tip.setContent(`<strong>${String(hit.code).replace(/[<>&]/g, "")}</strong>`);
+        if (aberto === null) map.openTooltip(tip);
+        aberto = hit.code;
+      }
+    }
+    map.on("mousemove", onMove);
+    map.on("mouseout", fechar);
+    return () => {
+      map.off("mousemove", onMove);
+      map.off("mouseout", fechar);
+      fechar();
+    };
+  }, [ready]);
 
   // lembra a escolha e avisa a tela (que pode parar/voltar a buscar os dados)
   useEffect(() => {
