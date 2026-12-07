@@ -14,8 +14,9 @@ import { usePublicSuggestions } from "@/src/features/public-search";
  * No lugar do CTA de seta, a busca pública: pill escura + blob com seta.
  */
 
-// frases do heading — digita, espera, apaga e escreve a próxima
-const PHRASES = [
+// frases PADRÃO do heading — digita, espera, apaga e escreve a próxima.
+// Na landing institucional o /admin → Página inicial pode trocá-las (`phrases`).
+export const DEFAULT_PHRASES = [
   "A memória merece\numa gestão à altura.",
   "Encontre quem você ama\nem poucos toques.",
   "Cada história guardada\nno seu devido lugar.",
@@ -34,7 +35,11 @@ export default function PublicHero({
   tenantSlug = null,
   imageUrl = null,
   defaultImage = "platform",
+  // frases do título (vazio → as padrão) e destino do "Agendar demonstração"
+  phrases = null,
+  demoHref = "mailto:contato@eternizagestao.com.br?subject=Demonstração%20Eterniza%20Gestão",
 }) {
+  const PHRASES = Array.isArray(phrases) && phrases.length ? phrases : DEFAULT_PHRASES;
   const art = DEFAULT_ART[defaultImage] || DEFAULT_ART.platform;
   // variant "sales" = LP institucional (sem busca, com CTA de venda)
   // variant "public" = página pública do tenant (com busca do cidadão)
@@ -89,7 +94,8 @@ export default function PublicHero({
 
     timer = setTimeout(tick, 1900); // espera a imagem abrir e o heading entrar
     return () => clearTimeout(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [PHRASES.join("\u0000")]);
 
   useEffect(() => {
     const onScroll = () => setExpanded(window.scrollY > 8);
@@ -149,8 +155,9 @@ export default function PublicHero({
           {variant === "sales" ? (
             <div className={styles.salesCtas}>
               <a
-                href="mailto:contato@eternizagestao.com.br?subject=Demonstração%20Eterniza%20Gestão"
+                href={demoHref}
                 className={styles.ctaSolid}
+                {...(demoHref.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               >
                 Agendar demonstração
               </a>

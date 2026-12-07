@@ -20,7 +20,7 @@ import { ADMIN_NAV, isActive, findAdminNavItem } from "@/lib/admin-nav";
  * `/admin/login` renderiza os filhos SEM casca (bypass).
  */
 
-// SVGs inline dos 3 destinos (não depende do NavIcon do painel).
+// SVGs inline dos destinos (não depende do NavIcon do painel).
 const ICONS = {
   // casa/prédio
   overview: (
@@ -35,6 +35,14 @@ const ICONS = {
       <path d="M7 8.5v0M7 11v0M7 13.5v0M12.5 11v0M12.5 13.5v0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   ),
+  // janela do site (página inicial)
+  landing: (
+    <svg viewBox="0 0 20 20" fill="none">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M2.5 7h15" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5.5 10.5h5M5.5 13h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  ),
   // engrenagem
   settings: (
     <svg viewBox="0 0 20 20" fill="none">
@@ -44,7 +52,8 @@ const ICONS = {
   ),
 };
 
-const CENTER_INDEX = Math.floor(ADMIN_NAV.length / 2); // 3 destinos → o do meio (Cidades) vira o FAB
+// No mobile, "Cidades" (o destino principal) vira o botão central em destaque.
+const CENTER_INDEX = Math.max(0, ADMIN_NAV.findIndex((item) => item.key === "cities"));
 
 export default function AdminShell({ children }) {
   const router = useRouter();

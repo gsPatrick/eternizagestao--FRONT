@@ -5,6 +5,7 @@ import styles from "./LogoUpload.module.css";
 import Spinner from "@/components/atoms/Spinner/Spinner";
 import { useMutation } from "@/lib/api/useResource";
 import { uploadTenantLogo, uploadTenantPublicImage } from "@/lib/api/resources/tenant";
+import { uploadPlatformLandingImage } from "@/lib/api/resources/platform-landing";
 
 // Presets por tipo de imagem — mesmo controle serve para a LOGO e para as
 // imagens da PÁGINA PÚBLICA da cidade (topo/hero e rodapé).
@@ -54,6 +55,37 @@ const PRESETS = {
       return { url: d.footerImageUrl, raw: d.footerImageUrlRaw || d.fileUrl || d.footerImageUrl };
     },
   },
+  // Landing INSTITUCIONAL (eternizagestao.com.br) — /admin → Página inicial.
+  platformHero: {
+    accept: "image/png,image/jpeg,image/webp",
+    allowed: ["image/png", "image/jpeg", "image/webp"],
+    maxBytes: 12 * 1024 * 1024,
+    typesLabel: "PNG, JPEG ou WEBP",
+    sizeLabel: "12 MB",
+    currentLabel: "Banner do topo",
+    alt: "Banner do topo da página inicial",
+    emptyTitle: "Arraste o banner ou clique para enviar",
+    busyTitle: "Enviando imagem…",
+    upload: async (file) => {
+      const d = await uploadPlatformLandingImage("hero", file);
+      return { url: d.heroImageUrl, raw: d.heroImageUrlRaw || d.fileUrl };
+    },
+  },
+  platformFooter: {
+    accept: "image/png,image/jpeg,image/webp",
+    allowed: ["image/png", "image/jpeg", "image/webp"],
+    maxBytes: 12 * 1024 * 1024,
+    typesLabel: "PNG, JPEG ou WEBP",
+    sizeLabel: "12 MB",
+    currentLabel: "Imagem do rodapé",
+    alt: "Imagem do rodapé da página inicial",
+    emptyTitle: "Arraste a imagem do rodapé ou clique para enviar",
+    busyTitle: "Enviando imagem…",
+    upload: async (file) => {
+      const d = await uploadPlatformLandingImage("footer", file);
+      return { url: d.footerImageUrl, raw: d.footerImageUrlRaw || d.fileUrl };
+    },
+  },
 };
 
 /**
@@ -70,7 +102,7 @@ const PRESETS = {
  * @param {(url:string, raw:string)=>void} onChange
  * @param {(uploading:boolean)=>void} [onUploading]
  * @param {boolean} [disabled]
- * @param {'logo'|'hero'|'footer'} [kind='logo']  o que está sendo enviado
+ * @param {'logo'|'hero'|'footer'|'platformHero'|'platformFooter'} [kind='logo']  o que está sendo enviado
  */
 export default function LogoUpload({ value, onChange, onUploading, disabled = false, kind = "logo" }) {
   const preset = PRESETS[kind] || PRESETS.logo;

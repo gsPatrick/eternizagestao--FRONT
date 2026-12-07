@@ -27,6 +27,9 @@ function ArrowIcon() {
   );
 }
 
+// Título padrão do rodapé da landing institucional (editável em /admin).
+export const DEFAULT_SALES_HEADING = "Construído para cuidar da memória das cidades brasileiras.";
+
 // Ordem dos ícones no rodapé da cidade.
 const SOCIAL_ORDER = ["instagram", "facebook", "youtube", "tiktok", "x", "linkedin", "site"];
 
@@ -66,12 +69,11 @@ export default function PublicFooter({
   cityName,
   imageUrl = null,
   defaultImage = "platform",
-  // Crédito do desenvolvedor: só na landing PRINCIPAL da plataforma. Nas
-  // landings das cidades ele não aparece — cada prefeitura vê só a própria marca.
-  showCredit = false,
   // Canais públicos da cidade ({ whatsapp, email, phone, social }). Presente
   // nas landings de cidade; ausente na landing da plataforma.
   contact = null,
+  // Landing institucional: destino do "agende uma demonstração" (WhatsApp/e-mail).
+  demoHref = "mailto:contato@eternizagestao.com.br?subject=Demonstração%20Eterniza%20Gestão",
 }) {
   const art = DEFAULT_ART[defaultImage] || DEFAULT_ART.platform;
   const isPublic = variant === "public";
@@ -85,9 +87,7 @@ export default function PublicFooter({
   useEffect(() => {
     if (bgImgRef.current?.complete) setBgLoaded(true);
   }, []);
-  const title = heading || (isPublic
-    ? "Feito com respeito por quem você ama."
-    : "Construído para cuidar da memória das cidades brasileiras.");
+  const title = heading || (isPublic ? "Feito com respeito por quem você ama." : DEFAULT_SALES_HEADING);
 
   return (
     <>
@@ -113,7 +113,8 @@ export default function PublicFooter({
                 Quer ver funcionando na sua?{" "}
                 <a
                   className={styles.ctaLink}
-                  href="mailto:contato@eternizagestao.com.br?subject=Demonstração%20Eterniza%20Gestão"
+                  href={demoHref}
+                  {...(demoHref.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                 >
                   <span>agende uma demonstração</span>
                   <span className={styles.ctaArrow} aria-hidden="true">
@@ -195,15 +196,7 @@ export default function PublicFooter({
           </picture>
           <div className={styles.bgBar}>
             <span>© 2026 Eterniza Gestão — plataforma de gestão de cemitérios</span>
-            {showCredit && (
-              <span className={styles.credit}>
-                Desenvolvido por{" "}
-                <a href="https://www.codeybypatrick.dev/" target="_blank" rel="noreferrer">
-                  Patrick.Developer
-                </a>
-              </span>
-            )}
-            <a href="mailto:contato@eternizagestao.com.br">contato@eternizagestao.com.br</a>
+            <a href={`mailto:${adminMail}`}>{adminMail}</a>
           </div>
         </div>
       </div>
