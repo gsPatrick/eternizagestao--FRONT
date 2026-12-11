@@ -226,6 +226,7 @@ export default function CemeteryMap({
   const graveGroupRef = useRef(null);
   const graveLayersRef = useRef({});
   const refGroupRef = useRef(null); // sepulturas já demarcadas (referência)
+  const refRendererRef = useRef(null); // canvas da camada de referência
   // contornos da referência + caixa envolvente, para o rótulo no hover
   const refHitRef = useRef([]);
   const layerGroupsRef = useRef({}); // { blocks, streets, lots } → L.LayerGroup
@@ -941,13 +942,19 @@ export default function CemeteryMap({
     }
     if (!map.hasLayer(group)) group.addTo(map);
 
+    // Renderer canvas próprio da referência (criado uma vez): o cemitério inteiro
+    // vem para a demarcação, e canvas desenha milhares de polígonos sem travar.
+    if (!refRendererRef.current) refRendererRef.current = L.canvas({ padding: 0.5 });
+    const refRenderer = refRendererRef.current;
+
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
     let desenhadas = 0;
     const hits = [];
     (referenceGraves || []).forEach((g) => {
       const pts = g && g.geoPolygon;
       if (!Array.isArray(pts) || pts.length < 3) return;
-      L.polygon(pts, REF_STYLE).addTo(group);
+      // canvas: milhares de contornos sem criar um <path> SVG para cada um
+      L.polygon(pts, { ...REF_STYLE, renderer: refRenderer }).addTo(group);
       const lats = pts.map((p) => p[0]);
       const lngs = pts.map((p) => p[1]);
       hits.push({

@@ -85,23 +85,17 @@ function cornersAround(center, meters = 140) {
 }
 
 /* ----------------------------------------- vizinhança (camada de referência)
- * O cemitério do cliente tem MILHARES de covas; baixar todas para desenhar uma
- * seria desperdício de rede e de render. Buscamos só as que estão num quadrado
- * de ~2*RAIO_VIZINHANCA metros ao redor da cova atual — que é exatamente o que
- * cabe na tela durante a demarcação — e só as que têm contorno salvo.
+ * TODAS as sepulturas já demarcadas do cemitério (só contorno, sem dados), em
+ * cinza, para o operador se guiar ao demarcar.
+ *
+ * Antes era só um quadrado de 150 m ao redor do ponto em que o mapa abria: numa
+ * cova NOVA (ainda sem posição) o mapa abre no centro do cemitério, então quadras
+ * mais afastadas nunca vinham — e arrastar o mapa não buscava mais nada. Editando
+ * uma cova existente o recorte era outro. Resultado relatado pelo cliente (dez/26):
+ * "418 demarcações" ao cadastrar × "660" ao editar, e a Quadra 12 pela metade.
+ * O teto acompanha o da tela Mapa (o backend limita em 5000).
  */
-const RAIO_VIZINHANCA = 150; // metros a partir do centro da cova atual
-const LIMITE_VIZINHANCA = 800; // teto de segurança (o backend também limita)
-
-// centro [lat,lng] → "minLat,minLng,maxLat,maxLng"
-function bboxAoRedor(center, meters) {
-  const [la, ln] = center;
-  const dLat = meters / 111320;
-  const dLng = meters / (111320 * Math.cos((la * Math.PI) / 180) || 1);
-  return [la - dLat, ln - dLng, la + dLat, ln + dLng]
-    .map((n) => n.toFixed(6))
-    .join(",");
-}
+const LIMITE_REFERENCIA = 5000;
 
 export default function GraveMap({
   cemeteryId,
@@ -193,22 +187,16 @@ export default function GraveMap({
   const [refOn, setRefOn] = useState(true);
   const onReferenceToggle = useCallback((on) => setRefOn(Boolean(on)), []);
 
-  const bbox = useMemo(
-    () => (center ? bboxAoRedor(center, RAIO_VIZINHANCA) : null),
-    [center]
-  );
-
   const vizinhasState = useResource(
     ({ signal }) =>
-      cemeteryId && bbox && refOn
+      cemeteryId && refOn
         ? listReferenceGraves(cemeteryId, {
-            bbox,
-            limit: LIMITE_VIZINHANCA,
+            limit: LIMITE_REFERENCIA,
             excludeId: grave?.id,
             signal,
           })
         : Promise.resolve({ data: [] }),
-    [cemeteryId, bbox, refOn, grave?.id]
+    [cemeteryId, refOn, grave?.id]
   );
 
   const referenceGraves = useMemo(() => {
